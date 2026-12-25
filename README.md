@@ -1,16 +1,13 @@
-# AsthmaGuard AI — VS Code Frontend
+# AirwayIQ — Respiratory Risk & Severity Predictor
 
-This is a self-contained frontend for the **AsthmaGuard AI** project based on your Jupyter notebook (`asthama final`).
+A minimal, self-contained frontend for predicting respiratory risk, disease type (Asthma, COPD, Bronchitis, Allergy), and severity across 20 clinical, environmental, and lifestyle features.
 
-## How to Run in VS Code
+## Highlights
+- **Interactive Assessment:** 20-feature patient form with quick-fill presets (*Healthy*, *Asthma Risk*, *COPD Risk*).
+- **Model Evaluation:** Visual comparison of Random Forest, Logistic Regression (89.5% test accuracy), Decision Tree, Gradient Boosting (89.65% 5×10 CV accuracy), and MLP Classifier.
+- **Explainable AI (XAI):** Top 10 feature importances highlighting key drivers (Pollution Level, Wheezing, Smoking, Breathlessness).
 
-1. Extract this ZIP file.
-2. Open the extracted folder (`asthmaguard_ai_vscode`) in **VS Code**.
-3. Install the **Live Server** extension (by Ritwick Dey) if you don't already have it.
-4. Right-click `index.html` and select **Open with Live Server**.
-   - Alternatively, you can double-click `index.html` to open it directly in any web browser.
+## How to Run Locally
+1. Clone this repository and open the folder in **VS Code**.
+2. Right-click `index.html` and choose **Open with Live Server** (or run `python -m http.server 5500` in the terminal and visit `http://localhost:5500`).
 
-## Included Files
-- `index.html` — Complete frontend with Patient Assessment, Model Performance, and Top Risk Factors (XAI) tabs.
-- `.vscode/settings.json` — Default Live Server port configuration (`5500`).
-- `README.md` — Setup instructions.
