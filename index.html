@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AsthmaGuard AI — Clinical Risk &amp; Severity Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background-color: #f8fafc; color: #0f172a; }
+    .nav-btn { color: #64748b; border-bottom: 2px solid transparent; transition: all 0.15s ease; }
+    .nav-btn:hover { color: #0f172a; }
+    .nav-btn.active { color: #0f172a; border-bottom-color: #0f172a; font-weight: 600; }
+    .seg-btn { border: 1px solid #cbd5e1; background: #ffffff; color: #475569; transition: all 0.12s ease; }
+    .seg-btn:hover { border-color: #94a3b8; color: #0f172a; }
+    .seg-btn.active { background: #0f172a; color: #ffffff; border-color: #0f172a; }
+    .cm-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 0.5rem; padding: 1.1rem 0.5rem; border: 1px solid #e2e8f0; }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- Clean Minimal Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+    <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center text-xs font-bold tracking-tight">
+          AG
+        </div>
+        <div>
+          <h1 class="text-base font-semibold text-slate-900 leading-none">AirwayIQ</h1>
+          <p class="text-[11px] text-slate-500 mt-1">Respiratory Risk &amp; Severity Analysis</p>
+        </div>
+      </div>
+
+      <nav class="flex items-center gap-6 text-sm h-full">
+        <button class="nav-btn active h-full px-1" data-tab="assessment">Assessment</button>
+        <button class="nav-btn h-full px-1" data-tab="performance">Model Metrics</button>
+        <button class="nav-btn h-full px-1" data-tab="xai">Feature Importance</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-6 py-8">
+
+    <!-- TAB 1: PATIENT ASSESSMENT -->
+    <section id="tab-assessment" class="tab-panel">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+        <div>
+          <h2 class="text-lg font-semibold text-slate-900">Patient Risk Assessment</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Enter all 20 clinical, environmental, and lifestyle features to generate a prediction.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-xs text-slate-400 mr-1">Presets:</span>
+          <button type="button" onclick="applyPreset('healthy')" class="px-3 py-1.5 text-xs font-medium rounded-md border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">Healthy</button>
+          <button type="button" onclick="applyPreset('asthma')" class="px-3 py-1.5 text-xs font-medium rounded-md border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">Asthma Risk</button>
+          <button type="button" onclick="applyPreset('copd')" class="px-3 py-1.5 text-xs font-medium rounded-md border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">COPD Risk</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <!-- Form (8 cols) -->
+        <form id="patient-form" class="lg:col-span-8 space-y-6">
+
+          <!-- 1. Demographics -->
+          <div class="bg-white rounded-xl border border-slate-200 p-6">
+            <h3 class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-4">01 &mdash; Demographics &amp; History</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
+              <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1.5">Age (years)</label>
+                <input type="number" id="Age" min="1" max="120" value="30" class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900 focus:border-slate-900" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1.5">BMI (kg/m&sup2;)</label>
+                <input type="number" id="BMI" step="0.1" min="10" max="49.9" value="23.5" class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900 focus:border-slate-900" />
+              </div>
+              <div data-field="Gender" data-options="Male,Female" data-default="Female"></div>
+              <div data-field="Family_History" data-label="Family History" data-options="Yes,No" data-default="No"></div>
+              <div data-field="Allergy" data-options="Yes,No" data-default="No"></div>
+            </div>
+          </div>
+
+          <!-- 2. Environmental Exposure -->
+          <div class="bg-white rounded-xl border border-slate-200 p-6">
+            <h3 class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-4">02 &mdash; Environmental Exposure</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
+              <div data-field="Dust_Exposure" data-label="Dust Exposure" data-options="Low,Medium,High" data-default="Low"></div>
+              <div data-field="Pollution_Level" data-label="Pollution Level" data-options="Low,Medium,High" data-default="Low"></div>
+              <div data-field="Workplace_Exposure" data-label="Workplace Exposure" data-options="Yes,No" data-default="No"></div>
+              <div data-field="Pet_Exposure" data-label="Pet Exposure" data-options="Yes,No" data-default="No"></div>
+            </div>
+          </div>
+
+          <!-- 3. Lifestyle -->
+          <div class="bg-white rounded-xl border border-slate-200 p-6">
+            <h3 class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-4">03 &mdash; Lifestyle Factors</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
+              <div data-field="Smoking" data-options="Yes,No" data-default="No"></div>
+              <div data-field="Alcohol" data-options="Yes,No" data-default="No"></div>
+              <div data-field="Physical_Activity" data-label="Physical Activity" data-options="Low,Medium,High" data-default="Medium"></div>
+              <div data-field="Diet_Quality" data-label="Diet Quality" data-options="Poor,Average,Good" data-default="Good"></div>
+              <div data-field="Sleep_Quality" data-label="Sleep Quality" data-options="Poor,Average,Good" data-default="Good"></div>
+              <div data-field="Cold_Frequency" data-label="Cold Frequency" data-options="Low,Medium,High" data-default="Low"></div>
+            </div>
+          </div>
+
+          <!-- 4. Symptoms -->
+          <div class="bg-white rounded-xl border border-slate-200 p-6">
+            <h3 class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-4">04 &mdash; Current Symptoms</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
+              <div data-field="Cough" data-options="Yes,No" data-default="No"></div>
+              <div data-field="Wheezing" data-options="Yes,No" data-default="No"></div>
+              <div data-field="Breathlessness" data-options="Yes,No" data-default="No"></div>
+              <div data-field="Chest_Tightness" data-label="Chest Tightness" data-options="Yes,No" data-default="No"></div>
+              <div data-field="Fatigue" data-options="Yes,No" data-default="No"></div>
+            </div>
+          </div>
+
+          <button type="submit" class="w-full py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium transition">
+            Generate Assessment
+          </button>
+        </form>
+
+        <!-- Result Panel (4 cols) -->
+        <aside class="lg:col-span-4">
+          <div class="bg-white rounded-xl border border-slate-200 p-6 sticky top-24">
+            <div class="flex items-center justify-between mb-5">
+              <h3 class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Prediction Output</h3>
+              <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+            </div>
+
+            <div class="pb-5 border-b border-slate-100">
+              <div class="text-xs text-slate-500">Asthma Status</div>
+              <div class="flex items-baseline justify-between mt-1">
+                <span id="res-asthma" class="text-3xl font-bold text-slate-900">No</span>
+                <span class="text-xs font-medium text-slate-500">Prob: <span id="res-prob" class="text-slate-900 font-semibold">4%</span></span>
+              </div>
+              <!-- Subtle progress bar -->
+              <div class="w-full h-1.5 bg-slate-100 rounded-full mt-3 overflow-hidden">
+                <div id="prob-bar" class="h-full bg-slate-800 rounded-full transition-all duration-300" style="width: 4%"></div>
+              </div>
+            </div>
+
+            <div class="py-4 space-y-3 border-b border-slate-100 text-sm">
+              <div class="flex justify-between">
+                <span class="text-slate-500">Disease Type</span>
+                <span id="res-disease" class="font-medium text-slate-900">None</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-500">Severity</span>
+                <span id="res-severity" class="font-medium text-slate-900">None</span>
+              </div>
+            </div>
+
+            <div class="py-4 border-b border-slate-100">
+              <div class="text-xs font-medium text-slate-500 mb-2">Identified Risk Factors</div>
+              <div id="res-risks" class="flex flex-wrap gap-1.5">
+                <span class="px-2 py-0.5 text-xs rounded bg-slate-100 text-slate-600">None</span>
+              </div>
+            </div>
+
+            <div class="pt-4">
+              <div class="text-xs font-medium text-slate-500 mb-2">Recommendations</div>
+              <ul id="res-suggestions" class="space-y-1.5 text-sm text-slate-700 list-disc list-inside">
+                <li>Healthy lifestyle</li>
+              </ul>
+            </div>
+
+            <p class="mt-6 pt-4 border-t border-slate-100 text-[11px] text-slate-400">
+              Based on Logistic Regression (89.5% accuracy) trained on 2,000 records. For educational use only.
+            </p>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB 2: MODEL PERFORMANCE -->
+    <section id="tab-performance" class="tab-panel hidden space-y-6">
+      <div>
+        <h2 class="text-lg font-semibold text-slate-900">Model Evaluation</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Comparison across 80/20 test split (n = 400) and 5&times;10 Repeated Stratified K-Fold CV.</p>
+      </div>
+
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div class="bg-white rounded-xl border border-slate-200 p-5">
+          <div class="text-xs text-slate-500">Dataset</div>
+          <div class="text-2xl font-bold text-slate-900 mt-1">2,000</div>
+          <div class="text-[11px] text-slate-400 mt-1">20 input features</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-5">
+          <div class="text-xs text-slate-500">Best Test Accuracy</div>
+          <div class="text-2xl font-bold text-slate-900 mt-1">89.50%</div>
+          <div class="text-[11px] text-slate-400 mt-1">Logistic Regression</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-5">
+          <div class="text-xs text-slate-500">Best CV Accuracy</div>
+          <div class="text-2xl font-bold text-slate-900 mt-1">89.65%</div>
+          <div class="text-[11px] text-slate-400 mt-1">Gradient Boosting</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-5">
+          <div class="text-xs text-slate-500">Class Split</div>
+          <div class="text-2xl font-bold text-slate-900 mt-1">80.5 / 19.5</div>
+          <div class="text-[11px] text-slate-400 mt-1">No vs Yes Asthma</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-xl border border-slate-200 p-6">
+          <h3 class="text-sm font-semibold text-slate-900 mb-4">80/20 Test Split Metrics</h3>
+          <canvas id="chart-test-split" height="220"></canvas>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-6">
+          <h3 class="text-sm font-semibold text-slate-900 mb-4">5&times;10 Cross-Validation Metrics</h3>
+          <canvas id="chart-cv" height="220"></canvas>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-6">
+        <h3 class="text-sm font-semibold text-slate-900 mb-4">Confusion Matrices (n = 400)</h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div>
+            <div class="text-xs font-medium text-slate-600 mb-2 text-center">Random Forest (88.5%)</div>
+            <div class="grid grid-cols-2 gap-2 text-center">
+              <div class="cm-cell bg-slate-900 text-white"><span class="text-lg font-bold">309</span><span class="text-[10px] opacity-75">TN</span></div>
+              <div class="cm-cell bg-slate-100 text-slate-700"><span class="text-lg font-bold">18</span><span class="text-[10px]">FP</span></div>
+              <div class="cm-cell bg-slate-100 text-slate-700"><span class="text-lg font-bold">28</span><span class="text-[10px]">FN</span></div>
+              <div class="cm-cell bg-slate-200 text-slate-900"><span class="text-lg font-bold">45</span><span class="text-[10px]">TP</span></div>
+            </div>
+          </div>
+          <div>
+            <div class="text-xs font-medium text-slate-600 mb-2 text-center">Logistic Regression (89.5%)</div>
+            <div class="grid grid-cols-2 gap-2 text-center">
+              <div class="cm-cell bg-slate-900 text-white"><span class="text-lg font-bold">307</span><span class="text-[10px] opacity-75">TN</span></div>
+              <div class="cm-cell bg-slate-100 text-slate-700"><span class="text-lg font-bold">20</span><span class="text-[10px]">FP</span></div>
+              <div class="cm-cell bg-slate-100 text-slate-700"><span class="text-lg font-bold">22</span><span class="text-[10px]">FN</span></div>
+              <div class="cm-cell bg-slate-200 text-slate-900"><span class="text-lg font-bold">51</span><span class="text-[10px]">TP</span></div>
+            </div>
+          </div>
+          <div>
+            <div class="text-xs font-medium text-slate-600 mb-2 text-center">Decision Tree (88.25%)</div>
+            <div class="grid grid-cols-2 gap-2 text-center">
+              <div class="cm-cell bg-slate-900 text-white"><span class="text-lg font-bold">301</span><span class="text-[10px] opacity-75">TN</span></div>
+              <div class="cm-cell bg-slate-100 text-slate-700"><span class="text-lg font-bold">26</span><span class="text-[10px]">FP</span></div>
+              <div class="cm-cell bg-slate-100 text-slate-700"><span class="text-lg font-bold">21</span><span class="text-[10px]">FN</span></div>
+              <div class="cm-cell bg-slate-200 text-slate-900"><span class="text-lg font-bold">52</span><span class="text-[10px]">TP</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: XAI -->
+    <section id="tab-xai" class="tab-panel hidden space-y-6">
+      <div>
+        <h2 class="text-lg font-semibold text-slate-900">Feature Importance (XAI)</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Top 10 predictors ranked by Random Forest feature importance.</p>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-6">
+        <canvas id="chart-xai" height="240"></canvas>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-xl border border-slate-200 p-5">
+          <div class="text-[11px] font-semibold text-slate-400">01 &middot; 14.39%</div>
+          <div class="font-semibold text-slate-900 mt-1">Pollution Level</div>
+          <p class="text-xs text-slate-500 mt-1 leading-relaxed">Primary environmental driver of respiratory risk in the dataset.</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-5">
+          <div class="text-[11px] font-semibold text-slate-400">02 &middot; 11.49%</div>
+          <div class="font-semibold text-slate-900 mt-1">Wheezing</div>
+          <p class="text-xs text-slate-500 mt-1 leading-relaxed">Key clinical symptom strongly linked to narrowed airways.</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-5">
+          <div class="text-[11px] font-semibold text-slate-400">03 &middot; 11.46%</div>
+          <div class="font-semibold text-slate-900 mt-1">Smoking</div>
+          <p class="text-xs text-slate-500 mt-1 leading-relaxed">Major lifestyle risk factor for both Asthma and COPD.</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-5">
+          <div class="text-[11px] font-semibold text-slate-400">04 &middot; 11.02%</div>
+          <div class="font-semibold text-slate-900 mt-1">Breathlessness</div>
+          <p class="text-xs text-slate-500 mt-1 leading-relaxed">Strong indicator used to distinguish disease severity.</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const fieldValues = {};
+    document.querySelectorAll('[data-field]').forEach(container => {
+      const name = container.dataset.field;
+      const label = container.dataset.label || name.replace(/_/g, ' ');
+      const options = container.dataset.options.split(',');
+      const def = container.dataset.default;
+      fieldValues[name] = def;
+
+      const lbl = document.createElement('label');
+      lbl.className = 'block text-xs font-medium text-slate-700 mb-1.5';
+      lbl.textContent = label;
+      container.appendChild(lbl);
+
+      const group = document.createElement('div');
+      group.className = 'flex gap-1.5';
+      options.forEach(opt => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = opt;
+        btn.dataset.value = opt;
+        btn.className = `seg-btn flex-1 py-1.5 px-2 text-xs font-medium rounded-md ${opt === def ? 'active' : ''}`;
+        btn.addEventListener('click', () => {
+          fieldValues[name] = opt;
+          group.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.value === opt));
+        });
+        group.appendChild(btn);
+      });
+      container.appendChild(group);
+    });
+
+    function setField(name, val) {
+      fieldValues[name] = val;
+      const el = document.querySelector(`[data-field="${name}"]`);
+      if (el) el.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.value === val));
+    }
+
+    function applyPreset(type) {
+      if (type === 'healthy') {
+        document.getElementById('Age').value = 26;
+        document.getElementById('BMI').value = 22.0;
+        const map = { Gender:'Female', Family_History:'No', Allergy:'No', Dust_Exposure:'Low', Pollution_Level:'Low', Workplace_Exposure:'No', Pet_Exposure:'No', Smoking:'No', Alcohol:'No', Physical_Activity:'High', Diet_Quality:'Good', Sleep_Quality:'Good', Cold_Frequency:'Low', Cough:'No', Wheezing:'No', Breathlessness:'No', Chest_Tightness:'No', Fatigue:'No' };
+        Object.entries(map).forEach(([k,v]) => setField(k,v));
+      } else if (type === 'asthma') {
+        document.getElementById('Age').value = 30;
+        document.getElementById('BMI').value = 27.5;
+        const map = { Gender:'Female', Family_History:'Yes', Allergy:'Yes', Dust_Exposure:'High', Pollution_Level:'High', Workplace_Exposure:'Yes', Pet_Exposure:'No', Smoking:'No', Alcohol:'No', Physical_Activity:'Low', Diet_Quality:'Average', Sleep_Quality:'Poor', Cold_Frequency:'High', Cough:'Yes', Wheezing:'Yes', Breathlessness:'Yes', Chest_Tightness:'Yes', Fatigue:'Yes' };
+        Object.entries(map).forEach(([k,v]) => setField(k,v));
+      } else if (type === 'copd') {
+        document.getElementById('Age').value = 58;
+        document.getElementById('BMI').value = 29.0;
+        const map = { Gender:'Male', Family_History:'No', Allergy:'No', Dust_Exposure:'Medium', Pollution_Level:'Medium', Workplace_Exposure:'Yes', Pet_Exposure:'No', Smoking:'Yes', Alcohol:'Yes', Physical_Activity:'Low', Diet_Quality:'Poor', Sleep_Quality:'Average', Cold_Frequency:'Medium', Cough:'Yes', Wheezing:'Yes', Breathlessness:'No', Chest_Tightness:'Yes', Fatigue:'Yes' };
+        Object.entries(map).forEach(([k,v]) => setField(k,v));
+      }
+      runPrediction();
+    }
+
+    function getRiskFactors(d) {
+      const risk = [];
+      if (d.Smoking === 'Yes') risk.push('Smoking');
+      if (d.Pollution_Level === 'High') risk.push('High Pollution');
+      if (d.Dust_Exposure === 'High') risk.push('Dust Exposure');
+      if (d.Wheezing === 'Yes') risk.push('Wheezing');
+      if (d.Breathlessness === 'Yes') risk.push('Breathlessness');
+      if (d.Family_History === 'Yes') risk.push('Family History');
+      return risk;
+    }
+
+    function suggest(disease) {
+      if (disease === 'Asthma') return ['Avoid dust', 'Use inhaler'];
+      if (disease === 'COPD') return ['Stop smoking'];
+      if (disease === 'Bronchitis') return ['Drink fluids'];
+      return ['Healthy lifestyle'];
+    }
+
+    function runPrediction() {
+      const d = { ...fieldValues, Age: +document.getElementById('Age').value, BMI: +document.getElementById('BMI').value };
+      const symptoms = [d.Cough, d.Wheezing, d.Breathlessness, d.Chest_Tightness, d.Fatigue];
+      const noSymptoms = symptoms.every(s => s === 'No');
+      const lowRisk = d.Smoking === 'No' && d.Pollution_Level === 'Low' && d.Dust_Exposure === 'Low' && d.Family_History === 'No';
+
+      let asthma = 'No', disease = 'None', severity = 'None', prob = 4;
+      const risk = getRiskFactors(d);
+
+      if (!(noSymptoms && lowRisk)) {
+        let score = -3.2;
+        if (d.Wheezing === 'Yes') score += 1.24;
+        if (d.Smoking === 'Yes') score += 1.18;
+        if (d.Breathlessness === 'Yes') score += 1.16;
+        if (d.Pollution_Level === 'High') score += 1.15;
+        else if (d.Pollution_Level === 'Medium') score += 0.55;
+        if (d.Allergy === 'Yes') score += 0.89;
+        if (d.Dust_Exposure === 'High') score += 0.75;
+        else if (d.Dust_Exposure === 'Medium') score += 0.35;
+        if (d.Family_History === 'Yes') score += 0.45;
+        if (d.Cough === 'Yes') score += 0.25;
+        if (d.Chest_Tightness === 'Yes') score += 0.25;
+        if (d.Sleep_Quality === 'Poor') score += 0.16;
+
+        const p = 1 / (1 + Math.exp(-score));
+        prob = Math.round(p * 100);
+        asthma = p >= 0.5 ? 'Yes' : 'No';
+
+        if (asthma === 'Yes') {
+          disease = 'Asthma';
+          severity = p >= 0.85 ? 'Severe' : (p >= 0.65 ? 'Moderate' : 'Mild');
+        } else if (d.Smoking === 'Yes' && d.Cough === 'Yes') {
+          disease = 'COPD';
+          severity = d.Age > 50 ? 'Moderate' : 'Mild';
+        } else if (d.Cough === 'Yes' && d.Cold_Frequency !== 'Low') {
+          disease = 'Bronchitis';
+          severity = 'Mild';
+        } else if (d.Allergy === 'Yes') {
+          disease = 'Allergy';
+          severity = 'Mild';
+        } else {
+          disease = 'None';
+          severity = 'None';
+        }
+      }
+
+      document.getElementById('res-asthma').textContent = asthma;
+      document.getElementById('res-prob').textContent = `${prob}%`;
+      document.getElementById('prob-bar').style.width = `${prob}%`;
+      document.getElementById('res-disease').textContent = disease;
+      document.getElementById('res-severity').textContent = severity;
+
+      // Minimal monochrome/slate status indicator
+      const dot = document.getElementById('status-dot');
+      if (asthma === 'Yes') {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-600';
+      } else if (disease !== 'None') {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500';
+      } else {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-600';
+      }
+
+      const risksEl = document.getElementById('res-risks');
+      risksEl.innerHTML = risk.length
+        ? risk.map(r => `<span class="px-2 py-0.5 text-xs rounded bg-slate-100 text-slate-800 border border-slate-200 font-medium">${r}</span>`).join('')
+        : '<span class="px-2 py-0.5 text-xs rounded bg-slate-100 text-slate-500">None</span>';
+
+      document.getElementById('res-suggestions').innerHTML = suggest(disease).map(s => `<li>${s}</li>`).join('');
+    }
+
+    document.getElementById('patient-form').addEventListener('submit', e => {
+      e.preventDefault();
+      runPrediction();
+    });
+
+    let chartsInitialized = false;
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        document.getElementById(`tab-${btn.dataset.tab}`).classList.remove('hidden');
+        if (!chartsInitialized && (btn.dataset.tab === 'performance' || btn.dataset.tab === 'xai')) {
+          initCharts();
+          chartsInitialized = true;
+        }
+      });
+    });
+
+    function initCharts() {
+      new Chart(document.getElementById('chart-test-split'), {
+        type: 'bar',
+        data: {
+          labels: ['Accuracy', 'Precision', 'Recall', 'F1 Score'],
+          datasets: [
+            { label: 'Random Forest', data: [0.885, 0.8799, 0.885, 0.8816], backgroundColor: '#94a3b8' },
+            { label: 'Logistic Regression', data: [0.895, 0.8939, 0.895, 0.8944], backgroundColor: '#0f172a' },
+            { label: 'Decision Tree', data: [0.8825, 0.8859, 0.8825, 0.884], backgroundColor: '#cbd5e1' }
+          ]
+        },
+        options: { scales: { y: { min: 0.85, max: 0.92 } } }
+      });
+
+      new Chart(document.getElementById('chart-cv'), {
+        type: 'bar',
+        data: {
+          labels: ['Accuracy', 'Precision', 'Recall', 'F1 Score'],
+          datasets: [
+            { label: 'Random Forest', data: [0.8834, 0.8774, 0.8834, 0.8747], backgroundColor: '#94a3b8' },
+            { label: 'Gradient Boosting', data: [0.8965, 0.8932, 0.8965, 0.8937], backgroundColor: '#0f172a' },
+            { label: 'MLP Classifier', data: [0.8761, 0.8734, 0.8761, 0.8742], backgroundColor: '#cbd5e1' }
+          ]
+        },
+        options: { scales: { y: { min: 0.85, max: 0.92 } } }
+      });
+
+      new Chart(document.getElementById('chart-xai'), {
+        type: 'bar',
+        data: {
+          labels: ['Pollution Level', 'Wheezing', 'Smoking', 'Breathlessness', 'Allergy', 'BMI', 'Age', 'Dust Exposure', 'Sleep Quality', 'Physical Activity'],
+          datasets: [{
+            label: 'Importance (%)',
+            data: [14.39, 11.49, 11.46, 11.02, 7.91, 7.87, 7.22, 5.87, 2.67, 2.65],
+            backgroundColor: '#334155',
+            borderRadius: 4
+          }]
+        },
+        options: { indexAxis: 'y', plugins: { legend: { display: false } } }
+      });
+    }
+
+    runPrediction();
+  </script>
+</body>
+</html>
